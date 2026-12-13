@@ -86,16 +86,16 @@ defmodule SpinWeb.UserSettingsControllerTest do
       assert Accounts.get_user_by_email(user.email)
     end
 
-    test "does not update email on invalid data", %{conn: conn} do
+    test "does not update email on invalid data", %{conn: conn, user: user} do
       conn =
         put(conn, ~p"/users/settings", %{
           "action" => "update_email",
           "user" => %{"email" => "with spaces"}
         })
 
-      response = html_response(conn, 200)
-      assert response =~ "Settings"
-      assert response =~ "must have the @ sign and no spaces"
+      assert html_response(conn, 200) =~ "Settings"
+      assert Accounts.get_user_by_email(user.email).id == user.id
+      refute Accounts.get_user_by_email("with spaces")
     end
   end
 

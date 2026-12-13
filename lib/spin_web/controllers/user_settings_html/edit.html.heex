@@ -4,7 +4,7 @@
       <div class="text-center">
         <.header>
           Account Settings
-          <:subtitle>Manage your username and password. Email is optional.</:subtitle>
+          <:subtitle>Manage your username and password.</:subtitle>
         </.header>
       </div>
 
@@ -40,25 +40,6 @@
         />
 
         <.button variant="primary" phx-disable-with="Changing...">Change Username</.button>
-      </.form>
-
-      <div class="divider" />
-
-      <.form :let={f} for={@email_changeset} action={~p"/users/settings"} id="update_email">
-        <input type="hidden" name="action" value="update_email" />
-
-        <.input
-          field={f[:email]}
-          type="email"
-          label={if @current_scope.user.email, do: "Email", else: "Email (optional)"}
-          autocomplete="email"
-          spellcheck="false"
-        />
-        <p class="field-hint">Used for magic-link sign-in and account recovery.</p>
-
-        <.button variant="primary" phx-disable-with="Changing...">
-          {if @current_scope.user.email, do: "Change Email", else: "Add Email"}
-        </.button>
       </.form>
 
       <div class="divider" />

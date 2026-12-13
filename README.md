@@ -94,10 +94,9 @@ The screen updates live, including joins, spins and winner announcements.
 | `MAIL_FROM`, `MAIL_FROM_NAME` | Sender for account emails |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | SMTP delivery in production |
 
-Hosts register with a username and password; an email address is optional. Accounts are confirmed
-on registration, so hosts can start immediately. Guest players need no account at all. Email is
-only used for magic-link sign-in and account recovery when one is set; adding an email needs SMTP.
-In development, emails can be viewed at `/dev/mailbox`.
+Hosts register with a username and password; no email is required. Accounts are confirmed on
+registration, so hosts can start immediately. Guest players need no account at all. Email delivery
+is optional and only needed if you later enable magic-link sign-in or email notifications.
 
 ### Production
 

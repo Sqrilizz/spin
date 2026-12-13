@@ -14,7 +14,6 @@ defmodule SpinWeb.UserSessionControllerTest do
       response = html_response(conn, 200)
       assert response =~ "Log in"
       assert response =~ ~p"/users/register"
-      assert response =~ "Email me a login link"
     end
 
     test "renders login page with email filled in (sudo mode)", %{conn: conn, user: user} do
@@ -26,10 +25,6 @@ defmodule SpinWeb.UserSessionControllerTest do
 
       assert html =~ "Reauthenticate"
       refute html =~ "Register"
-      assert html =~ "Email me a login link"
-
-      assert html =~
-               ~s(<input type="email" name="user[email]" id="login_form_magic_email" value="#{user.email}")
     end
 
     test "renders login page (email + password)", %{conn: conn} do
@@ -37,7 +32,6 @@ defmodule SpinWeb.UserSessionControllerTest do
       response = html_response(conn, 200)
       assert response =~ "Log in"
       assert response =~ ~p"/users/register"
-      assert response =~ "Email me a login link"
     end
   end
 

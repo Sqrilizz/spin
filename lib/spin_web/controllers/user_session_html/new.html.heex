@@ -20,16 +20,6 @@
         </.header>
       </div>
 
-      <div :if={local_mail_adapter?()} class="alert alert-info mb-4">
-        <.icon name="hero-information-circle" class="size-5 shrink-0" />
-        <div class="text-xs">
-          <p>Local mail adapter is active.</p>
-          <p>
-            Sent emails appear in <.link href="/dev/mailbox" class="underline">the mailbox</.link>.
-          </p>
-        </div>
-      </div>
-
       <.form :let={f} for={@form} as={:user} id="login_form_password" action={~p"/users/log-in"}>
         <.input
           readonly={!!@current_scope}
@@ -55,23 +45,6 @@
         </.button>
         <.button class="btn btn-ghost mt-2 w-full">
           Log in only this time
-        </.button>
-      </.form>
-
-      <div class="divider">or</div>
-
-      <.form :let={f} for={@form} as={:user} id="login_form_magic" action={~p"/users/log-in"}>
-        <.input
-          readonly={!!@current_scope}
-          field={f[:email]}
-          type="email"
-          label="Email"
-          autocomplete="username"
-          spellcheck="false"
-          required
-        />
-        <.button class="btn btn-ghost w-full">
-          Email me a login link
         </.button>
       </.form>
     </div>
