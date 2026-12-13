@@ -6,7 +6,7 @@ primary_region = "fra"
 
 [env]
   PHX_SERVER = "true"
-  PHX_HOST = "spin-prize-wheel.fly.dev"
+  PHX_HOST = "spin.sqlx.app"
   PORT = "8080"
   POOL_SIZE = "5"
 
