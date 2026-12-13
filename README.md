@@ -3,7 +3,7 @@
 [![CI](https://github.com/Sqrilizz/spin/actions/workflows/ci.yml/badge.svg)](https://github.com/Sqrilizz/spin/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-ee5a2b.svg)](LICENSE)
 
-Open-source live prize wheel for streams, events and giveaways. Players join with an account,
+Open-source live prize wheel for streams, events and giveaways. Players join with a nickname,
 the host spins once, and every phone, projector and stream sees the same winner at the same time.
 
 ![Spin landing page](docs/home.webp)
@@ -106,6 +106,8 @@ export SECRET_KEY_BASE="$(mix phx.gen.secret)"
 export PHX_HOST="spin.example.com"
 export PORT=4000
 export PHX_SERVER=true
+# Optional: force TLS when the database URL has no sslmode parameter
+export DATABASE_SSL=true
 
 MIX_ENV=prod mix deps.get --only prod
 MIX_ENV=prod mix assets.deploy
@@ -127,6 +129,31 @@ docker compose up --build
 
 Docker Compose starts PostgreSQL and the app on <http://localhost:4000>. Change
 `SECRET_KEY_BASE` before exposing it anywhere.
+
+### Free hosting: Render + Neon
+
+This repository ships a `render.yaml` blueprint, so the app can run on free tiers without a
+server or a credit card:
+
+1. Create a free Postgres project at [neon.com](https://neon.com) in the Frankfurt region and
+   copy its connection string. Keep the `sslmode=require` parameter; the app enables TLS from it.
+2. At [render.com](https://render.com), choose **New → Blueprint**, connect the GitHub repository
+   and apply it. Render reads `render.yaml` and builds the `Dockerfile`.
+3. When Render asks for `DATABASE_URL`, paste the Neon connection string. `SECRET_KEY_BASE` is
+   generated automatically, and `PHX_HOST` is taken from `RENDER_EXTERNAL_HOSTNAME`.
+4. Open the generated `https://spin-xxxx.onrender.com` URL.
+
+Free Render web services sleep after 15 minutes without traffic and take about a minute to wake
+up, so the first request after a pause is slow. The monthly allowance is 750 instance hours; a
+small uptime pinger every 10 minutes keeps one service warm around the clock and still fits.
+Render's own free Postgres expires after 30 days, which is why the database lives on Neon.
+
+On Fly.io, a VPS or any Docker host, use `docker-compose.prod.yml` with Caddy for automatic
+HTTPS. Copy `.env.production.example` to `.env`, set `DOMAIN` and the secrets, then run:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
 
 ## Development
 

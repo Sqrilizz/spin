@@ -45,22 +45,46 @@ if config_env() == :dev do
 end
 
 if config_env() == :prod do
-  database_url =
+  raw_database_url =
     System.get_env("DATABASE_URL") ||
       raise """
       environment variable DATABASE_URL is missing.
       For example: ecto://USER:PASS@HOST/DATABASE
       """
 
+  database_uri = URI.parse(raw_database_url)
+  database_params = URI.decode_query(database_uri.query || "")
+
+  ssl? =
+    System.get_env("DATABASE_SSL") in ~w(true 1) or
+      database_params["sslmode"] in ~w(require verify-ca verify-full)
+
+  database_url =
+    if Map.has_key?(database_params, "sslmode") or
+         Map.has_key?(database_params, "channel_binding") do
+      query =
+        database_params
+        |> Map.drop(["sslmode", "channel_binding"])
+        |> URI.encode_query()
+
+      URI.to_string(%{database_uri | query: if(query == "", do: nil, else: query)})
+    else
+      raw_database_url
+    end
+
   maybe_ipv6 = if System.get_env("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: []
 
-  config :spin, Spin.Repo,
-    # ssl: true,
+  repo_options = [
     url: database_url,
     pool_size: String.to_integer(System.get_env("POOL_SIZE") || "10"),
     # For machines with several cores, consider starting multiple pools of `pool_size`
     # pool_count: 4,
     socket_options: maybe_ipv6
+  ]
+
+  repo_options = if ssl?, do: Keyword.put(repo_options, :ssl, true), else: repo_options
+
+  config :spin, Spin.Repo, repo_options
 
   # The secret key base is used to sign/encrypt cookies and other secrets.
   # A default value is used in config/dev.exs and config/test.exs but you
@@ -74,7 +98,10 @@ if config_env() == :prod do
       You can generate one by calling: mix phx.gen.secret
       """
 
-  host = System.get_env("PHX_HOST") || "example.com"
+  host =
+    System.get_env("PHX_HOST") ||
+      System.get_env("RENDER_EXTERNAL_HOSTNAME") ||
+      "example.com"
 
   config :spin, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
