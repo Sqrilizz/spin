@@ -1,0 +1,74 @@
+<Layouts.app flash={@flash} current_scope={@current_scope}>
+  <div class="settings-shell">
+    <div class="panel">
+      <div class="text-center">
+        <.header>
+          Account Settings
+          <:subtitle>Manage your username, email address and password</:subtitle>
+        </.header>
+      </div>
+
+      <.form
+        :let={f}
+        for={@username_changeset}
+        action={~p"/users/settings/username"}
+        id="update_username"
+      >
+        <.input
+          field={f[:username]}
+          type="text"
+          label="Username"
+          autocomplete="username"
+          spellcheck="false"
+          maxlength="16"
+          required
+        />
+
+        <.button variant="primary" phx-disable-with="Changing...">Change Username</.button>
+      </.form>
+
+      <div class="divider" />
+
+      <.form :let={f} for={@email_changeset} action={~p"/users/settings"} id="update_email">
+        <input type="hidden" name="action" value="update_email" />
+
+        <.input
+          field={f[:email]}
+          type="email"
+          label="Email"
+          autocomplete="username"
+          spellcheck="false"
+          required
+        />
+
+        <.button variant="primary" phx-disable-with="Changing...">Change Email</.button>
+      </.form>
+
+      <div class="divider" />
+
+      <.form :let={f} for={@password_changeset} action={~p"/users/settings"} id="update_password">
+        <input type="hidden" name="action" value="update_password" />
+
+        <.input
+          field={f[:password]}
+          type="password"
+          label="New password"
+          autocomplete="new-password"
+          spellcheck="false"
+          required
+        />
+        <.input
+          field={f[:password_confirmation]}
+          type="password"
+          label="Confirm new password"
+          autocomplete="new-password"
+          spellcheck="false"
+          required
+        />
+        <.button variant="primary" phx-disable-with="Changing...">
+          Save Password
+        </.button>
+      </.form>
+    </div>
+  </div>
+</Layouts.app>

@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: spin
+      POSTGRES_PASSWORD: spin
+      POSTGRES_DB: spin_prod
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spin -d spin_prod"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ecto://spin:spin@db/spin_prod
+      SECRET_KEY_BASE: change-me-to-a-long-random-string
+      PHX_HOST: localhost
+      PORT: 4000
+      PHX_SERVER: "true"
+    ports:
+      - "4000:4000"
+
+volumes:
+  pgdata:
