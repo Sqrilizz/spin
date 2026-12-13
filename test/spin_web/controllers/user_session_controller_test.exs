@@ -92,6 +92,18 @@ defmodule SpinWeb.UserSessionControllerTest do
       assert response =~ ~p"/users/log-out"
     end
 
+    test "logs in a user without an email by username", %{conn: conn} do
+      {:ok, user} = Accounts.register_user(valid_user_attributes(email: nil))
+
+      conn =
+        post(conn, ~p"/users/log-in", %{
+          "user" => %{"email" => user.username, "password" => valid_user_password()}
+        })
+
+      assert get_session(conn, :user_token)
+      assert redirected_to(conn) == ~p"/events"
+    end
+
     test "logs the user in with remember me", %{conn: conn, user: user} do
       user = set_password(user)
 
@@ -133,7 +145,7 @@ defmodule SpinWeb.UserSessionControllerTest do
 
       response = html_response(conn, 200)
       assert response =~ "Log in"
-      assert response =~ "Invalid email, username or password"
+      assert response =~ "Invalid username, email or password"
     end
   end
 

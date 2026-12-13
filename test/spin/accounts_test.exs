@@ -33,6 +33,14 @@ defmodule Spin.AccountsTest do
       assert %User{id: ^id} =
                Accounts.get_user_by_email_and_password(user.email, valid_user_password())
     end
+
+    test "returns a user without an email by username" do
+      attrs = valid_user_attributes(email: nil, password_confirmation: valid_user_password())
+      {:ok, %User{id: id} = user} = Accounts.register_user(attrs)
+
+      assert %User{id: ^id} =
+               Accounts.get_user_by_email_and_password(user.username, valid_user_password())
+    end
   end
 
   describe "get_user!/1" do
@@ -49,10 +57,32 @@ defmodule Spin.AccountsTest do
   end
 
   describe "register_user/1" do
-    test "requires email to be set" do
-      {:error, changeset} = Accounts.register_user(%{})
+    test "registers without an email" do
+      username = unique_user_username()
 
-      assert %{email: ["can't be blank"]} = errors_on(changeset)
+      {:ok, user} =
+        Accounts.register_user(%{
+          username: username,
+          password: valid_user_password(),
+          password_confirmation: valid_user_password()
+        })
+
+      assert user.email == nil
+      assert user.username == username
+      refute is_nil(user.hashed_password)
+      refute is_nil(user.confirmed_at)
+      assert is_nil(user.password)
+    end
+
+    test "requires matching password confirmation" do
+      {:error, changeset} =
+        Accounts.register_user(%{
+          username: unique_user_username(),
+          password: valid_user_password(),
+          password_confirmation: "something else"
+        })
+
+      assert %{password_confirmation: ["does not match password"]} = errors_on(changeset)
     end
 
     test "validates email when given" do

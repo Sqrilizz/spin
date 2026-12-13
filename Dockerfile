@@ -22,7 +22,7 @@ RUN mix compile
 RUN mix assets.deploy
 RUN mix release
 
-FROM debian:bookworm-slim AS app
+FROM debian:trixie-slim AS app
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends libstdc++6 openssl ca-certificates curl locales \

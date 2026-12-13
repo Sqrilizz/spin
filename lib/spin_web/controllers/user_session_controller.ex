@@ -12,7 +12,8 @@ defmodule SpinWeb.UserSessionController do
       end
 
     email = get_in(conn.assigns, [:current_scope, Access.key(:user), Access.key(:email)])
-    form = Phoenix.Component.to_form(%{"email" => email}, as: "user")
+    username = get_in(conn.assigns, [:current_scope, Access.key(:user), Access.key(:username)])
+    form = Phoenix.Component.to_form(%{"email" => email || username}, as: "user")
 
     render(conn, :new, form: form)
   end
@@ -49,7 +50,7 @@ defmodule SpinWeb.UserSessionController do
 
       # In order to prevent user enumeration attacks, don't disclose whether the email is registered.
       conn
-      |> put_flash(:error, "Invalid email, username or password")
+      |> put_flash(:error, "Invalid username, email or password")
       |> render(:new, form: form)
     end
   end

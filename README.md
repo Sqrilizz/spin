@@ -94,9 +94,10 @@ The screen updates live, including joins, spins and winner announcements.
 | `MAIL_FROM`, `MAIL_FROM_NAME` | Sender for account emails |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | SMTP delivery in production |
 
-Hosts register with email, username and password; accounts are confirmed on registration. Guest
-players need no email at all. Magic-link sign-in and email change confirmation need SMTP. In
-development, emails can be viewed at `/dev/mailbox`.
+Hosts register with a username and password; an email address is optional. Accounts are confirmed
+on registration, so hosts can start immediately. Guest players need no account at all. Email is
+only used for magic-link sign-in and account recovery when one is set; adding an email needs SMTP.
+In development, emails can be viewed at `/dev/mailbox`.
 
 ### Production
 
@@ -154,6 +155,22 @@ HTTPS. Copy `.env.production.example` to `.env`, set `DOMAIN` and the secrets, t
 ```bash
 docker compose -f docker-compose.prod.yml up -d --build
 ```
+
+### Fly.io
+
+The repository includes a `fly.toml`. Change its `app` and `PHX_HOST` to your own name, then:
+
+```bash
+fly apps create spin-prize-wheel
+fly secrets set \
+  SECRET_KEY_BASE="$(mix phx.gen.secret)" \
+  DATABASE_URL="postgresql://...neon.tech/neondb?sslmode=require"
+fly deploy --ha=false
+```
+
+Use the direct, unpooled Neon connection string for Ecto. PgBouncer's transaction pooling can
+conflict with Postgres prepared statements. The machine scales to zero when idle, so the app
+wakes on the first request.
 
 ## Development
 

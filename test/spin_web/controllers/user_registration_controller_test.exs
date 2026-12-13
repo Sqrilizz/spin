@@ -10,6 +10,8 @@ defmodule SpinWeb.UserRegistrationControllerTest do
       assert response =~ "Create an account"
       assert response =~ ~p"/users/log-in"
       assert response =~ ~p"/users/register"
+      assert response =~ "No email needed"
+      refute response =~ ~s(name="user[email]")
     end
 
     test "redirects if already logged in", %{conn: conn} do
@@ -33,6 +35,18 @@ defmodule SpinWeb.UserRegistrationControllerTest do
       assert conn.assigns.flash["info"] =~ ~r/Account created/
     end
 
+    test "creates an account without an email and logs in", %{conn: conn} do
+      conn =
+        post(conn, ~p"/users/register", %{
+          "user" =>
+            valid_user_attributes(email: nil, password_confirmation: valid_user_password())
+        })
+
+      assert get_session(conn, :user_token)
+      assert redirected_to(conn) == ~p"/events"
+      assert conn.assigns.flash["info"] =~ ~r/Account created/
+    end
+
     test "returns to the requested path after registration", %{conn: conn} do
       conn =
         post(conn, ~p"/users/register", %{
@@ -46,12 +60,16 @@ defmodule SpinWeb.UserRegistrationControllerTest do
     test "render errors for invalid data", %{conn: conn} do
       conn =
         post(conn, ~p"/users/register", %{
-          "user" => %{"email" => "with spaces"}
+          "user" => %{
+            "username" => "valid_name",
+            "password" => valid_user_password(),
+            "password_confirmation" => "something else"
+          }
         })
 
       response = html_response(conn, 200)
       assert response =~ "Create an account"
-      assert response =~ "must have the @ sign and no spaces"
+      assert response =~ "does not match password"
     end
   end
 end

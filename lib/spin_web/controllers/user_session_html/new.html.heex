@@ -35,7 +35,7 @@
           readonly={!!@current_scope}
           field={f[:email]}
           type="text"
-          label="Email or username"
+          label="Username or email"
           autocomplete="username"
           spellcheck="false"
           required
@@ -49,6 +49,7 @@
           spellcheck="false"
           required
         />
+        <p class="field-hint">No email needed. Use your username and password.</p>
         <.button class="btn btn-primary mt-2 w-full" name={@form[:remember_me].name} value="true">
           Log in
         </.button>

@@ -4,7 +4,7 @@
       <div class="text-center">
         <.header>
           Account Settings
-          <:subtitle>Manage your username, email address and password</:subtitle>
+          <:subtitle>Manage your username and password. Email is optional.</:subtitle>
         </.header>
       </div>
 
@@ -50,13 +50,15 @@
         <.input
           field={f[:email]}
           type="email"
-          label="Email"
-          autocomplete="username"
+          label={if @current_scope.user.email, do: "Email", else: "Email (optional)"}
+          autocomplete="email"
           spellcheck="false"
-          required
         />
+        <p class="field-hint">Used for magic-link sign-in and account recovery.</p>
 
-        <.button variant="primary" phx-disable-with="Changing...">Change Email</.button>
+        <.button variant="primary" phx-disable-with="Changing...">
+          {if @current_scope.user.email, do: "Change Email", else: "Add Email"}
+        </.button>
       </.form>
 
       <div class="divider" />

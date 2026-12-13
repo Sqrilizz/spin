@@ -85,7 +85,10 @@ defmodule SpinWeb.UserSettingsController do
     user = conn.assigns.current_scope.user
 
     conn
-    |> assign(:email_changeset, Accounts.change_user_email(user))
+    |> assign(
+      :email_changeset,
+      Accounts.change_user_email(user, %{}, required: false, validate_changed: false)
+    )
     |> assign(:password_changeset, Accounts.change_user_password(user))
     |> assign(:username_changeset, Accounts.change_user_username(user))
     |> assign(:stats, Events.user_stats(user.id))

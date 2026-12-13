@@ -19,8 +19,9 @@ defmodule Spin.Accounts.User do
   def registration_changeset(user, attrs, opts \\ []) do
     user
     |> cast(attrs, [:email, :username, :password])
-    |> validate_email(opts)
+    |> validate_email(Keyword.put(opts, :required, false))
     |> validate_username(opts)
+    |> validate_confirmation(:password, message: "does not match password")
     |> validate_password(opts)
   end
 
@@ -64,18 +65,32 @@ defmodule Spin.Accounts.User do
 
   defp validate_email(changeset, opts) do
     changeset =
+      if Keyword.get(opts, :required, true) do
+        validate_required(changeset, [:email])
+      else
+        changeset
+      end
+
+    changeset =
       changeset
-      |> validate_required([:email])
       |> validate_format(:email, ~r/^[^@,;\s]+@[^@,;\s]+$/,
         message: "must have the @ sign and no spaces"
       )
       |> validate_length(:email, max: 160)
 
-    if Keyword.get(opts, :validate_unique, true) do
+    if Keyword.get(opts, :validate_unique, true) and get_field(changeset, :email) do
       changeset
       |> unsafe_validate_unique(:email, Spin.Repo)
       |> unique_constraint(:email)
-      |> validate_email_changed()
+      |> maybe_validate_email_changed(opts)
+    else
+      changeset
+    end
+  end
+
+  defp maybe_validate_email_changed(changeset, opts) do
+    if Keyword.get(opts, :validate_changed, true) do
+      validate_email_changed(changeset)
     else
       changeset
     end
