@@ -5,10 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content={get_csrf_token()} />
     <meta name="theme-color" content="#12100e" />
+    <meta name="color-scheme" content="dark" />
     <meta
       name="description"
       content="Spin is an open-source live prize wheel for streams, events and giveaways. Create a room, share a code, pick a winner together."
     />
+    <meta property="og:title" content={assigns[:page_title] || "Spin"} />
+    <meta
+      property="og:description"
+      content="Open-source live prize wheel for streams, events and giveaways."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary" />
     <.live_title default="Spin" suffix=" · live prize wheel">{assigns[:page_title]}</.live_title>
     <link rel="icon" href={~p"/images/favicon.svg"} type="image/svg+xml" />
     <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />

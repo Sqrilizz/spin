@@ -40,6 +40,22 @@ defmodule Spin.EventsTest do
     assert participant.user_id == user.id
   end
 
+  test "reports account stats", %{} do
+    host = user_fixture()
+    player = user_fixture()
+    hosted = event_fixture(host, %{"title" => "Hosted wheel"})
+    participant = participant_fixture(hosted, player)
+
+    assert {:ok, _winner} =
+             Events.record_winner(hosted, %{
+               participant_id: participant.id,
+               display_name: participant.display_name
+             })
+
+    assert %{hosted: 1, joined: 0, wins: 0} = Events.user_stats(host.id)
+    assert %{hosted: 0, joined: 1, wins: 1} = Events.user_stats(player.id)
+  end
+
   test "finds an event by code case-insensitively", %{event: event} do
     assert %Event{id: id} = Events.get_event_by_code(String.downcase(event.code))
     assert id == event.id
@@ -58,6 +74,18 @@ defmodule Spin.EventsTest do
 
   test "host cannot join its own wheel", %{event: event, host: host} do
     assert {:error, :host} = Events.join_event(event, host, %{display_name: "Hosty"})
+  end
+
+  test "joins as a guest with a guest key", %{event: event} do
+    guest_key = Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
+    name = "guest#{System.unique_integer([:positive])}"
+
+    assert {:ok, participant} = Events.join_event(event, guest_key, %{display_name: name})
+    assert participant.user_id == nil
+    assert participant.guest_key == guest_key
+
+    assert {:error, :already_joined} =
+             Events.join_event(event, guest_key, %{display_name: "Other"})
   end
 
   test "one player per account per event", %{event: event} do

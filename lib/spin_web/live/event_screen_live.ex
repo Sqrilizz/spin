@@ -86,11 +86,26 @@ defmodule SpinWeb.EventScreenLive do
     ~H"""
     <div class={["screen-root", @overlay && "is-overlay"]}>
       <header class="screen-header">
-        <a href="/" class="brand">
-          <img src={~p"/images/logo.svg"} alt="" />
-          <span>spin</span>
-        </a>
-        <span class="badge badge-neutral">{player_count(@count)}</span>
+        <div class="screen-header-left">
+          <a href="/" class="brand">
+            <img src={~p"/images/logo.svg"} alt="" />
+            <span>spin</span>
+          </a>
+          <span class="screen-event-title">{@event.title}</span>
+        </div>
+        <div class="screen-header-right">
+          <span class="badge badge-neutral">{player_count(@count)}</span>
+          <button
+            id="screen-fullscreen"
+            type="button"
+            class="screen-icon-btn"
+            phx-hook="Fullscreen"
+            title="Toggle fullscreen (F)"
+            aria-label="Toggle fullscreen"
+          >
+            <.icon name="hero-arrows-pointing-out" class="size-4" />
+          </button>
+        </div>
       </header>
 
       <main class="screen-stage">

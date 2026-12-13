@@ -35,6 +35,7 @@ defmodule SpinWeb.WheelUI do
   attr :winner, :map, default: nil
   attr :close_event, :string, default: nil
   attr :transparent, :boolean, default: false
+  slot :actions
 
   def winner_overlay(assigns) do
     ~H"""
@@ -49,9 +50,12 @@ defmodule SpinWeb.WheelUI do
       <div class="winner-card">
         <p class="winner-kicker">Winner</p>
         <p class="winner-name">{@winner.display_name}</p>
-        <button :if={@close_event} class="btn btn-primary" phx-click={@close_event}>
-          Continue
-        </button>
+        <div :if={@close_event || @actions != []} class="winner-actions">
+          <button :if={@close_event} class="btn btn-ghost" phx-click={@close_event}>
+            Continue
+          </button>
+          {render_slot(@actions)}
+        </div>
       </div>
       <canvas id="confetti-canvas" class="confetti-canvas" phx-hook="Confetti" aria-hidden="true"></canvas>
     </div>
@@ -60,6 +64,7 @@ defmodule SpinWeb.WheelUI do
 
   attr :participants, :list, required: true
   attr :current_user_id, :integer, default: nil
+  attr :current_participant_id, :integer, default: nil
   attr :kick_event, :string, default: nil
   attr :title, :string, default: "In the wheel"
 
@@ -71,10 +76,19 @@ defmodule SpinWeb.WheelUI do
         <span class="badge badge-neutral">{length(@participants)}</span>
       </div>
       <ol :if={@participants != []} class="participant-list">
-        <li :for={{participant, index} <- Enum.with_index(@participants, 1)}>
-          <span class="participant-index">{String.pad_leading(to_string(index), 2, "0")}</span>
+        <li :for={participant <- @participants}>
+          <.avatar name={participant.display_name} class="avatar-sm" />
           <span class="participant-name">{participant.display_name}</span>
-          <span :if={participant.user_id == @current_user_id} class="you-badge">you</span>
+          <span
+            :if={
+              (!is_nil(@current_user_id) && participant.user_id == @current_user_id) ||
+                (!is_nil(@current_participant_id) &&
+                   participant.id == @current_participant_id)
+            }
+            class="you-badge"
+          >
+            you
+          </span>
           <button
             :if={@kick_event}
             class="kick-button"
@@ -89,6 +103,23 @@ defmodule SpinWeb.WheelUI do
       </ol>
       <p :if={@participants == []} class="muted">Nobody has joined yet.</p>
     </section>
+    """
+  end
+
+  attr :name, :string, required: true
+  attr :class, :any, default: nil
+
+  def avatar(assigns) do
+    colors = ~w(#e4572e #0e6b4f #2f7f9e #c97c5d #5c6b78 #b56576)
+    color = Enum.at(colors, :erlang.phash2(assigns.name, length(colors)))
+    initial = (String.first(assigns.name) || "?") |> String.upcase()
+
+    assigns = assign(assigns, color: color, initial: initial)
+
+    ~H"""
+    <span class={["avatar-initial", @class]} style={"--avatar-color: #{@color}"} aria-hidden="true">
+      {@initial}
+    </span>
     """
   end
 

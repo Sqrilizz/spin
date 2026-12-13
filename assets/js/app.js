@@ -26,13 +26,14 @@ import {hooks as colocatedHooks} from "phoenix-colocated/spin"
 import topbar from "../vendor/topbar"
 import {Confetti} from "./hooks/confetti"
 import {Copy} from "./hooks/copy"
+import {Fullscreen} from "./hooks/fullscreen"
 import {Wheel} from "./hooks/wheel"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, Confetti, Copy, Wheel},
+  hooks: {...colocatedHooks, Confetti, Copy, Fullscreen, Wheel},
 })
 
 // Show progress bar on live navigation and form submits

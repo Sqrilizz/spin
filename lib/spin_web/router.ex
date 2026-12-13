@@ -6,6 +6,7 @@ defmodule SpinWeb.Router do
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
+    plug :ensure_guest_id
     plug :fetch_live_flash
     plug :put_root_layout, html: {SpinWeb.Layouts, :root}
     plug :protect_from_forgery
@@ -72,6 +73,15 @@ defmodule SpinWeb.Router do
 
       live_dashboard "/dashboard", metrics: SpinWeb.Telemetry
       forward "/mailbox", Plug.Swoosh.MailboxPreview
+    end
+  end
+
+  defp ensure_guest_id(conn, _opts) do
+    if get_session(conn, :guest_id) do
+      conn
+    else
+      guest_id = :crypto.strong_rand_bytes(18) |> Base.url_encode64(padding: false)
+      put_session(conn, :guest_id, guest_id)
     end
   end
 

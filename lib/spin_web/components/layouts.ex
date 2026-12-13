@@ -18,7 +18,7 @@ defmodule SpinWeb.Layouts do
         </.link>
 
         <nav class="site-nav">
-          <a class="nav-link" href={~p"/#how"}>How it works</a>
+          <a class="nav-link nav-how" href={~p"/#how"}>How it works</a>
 
           <%= if @current_scope do %>
             <.link href={~p"/events"} class="nav-link">Events</.link>

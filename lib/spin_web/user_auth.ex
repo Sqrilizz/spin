@@ -212,7 +212,13 @@ defmodule SpinWeb.UserAuth do
         _ -> nil
       end
 
-    {:cont, Phoenix.Component.assign(socket, :current_scope, Scope.for_user(user))}
+    socket =
+      Phoenix.Component.assign(socket,
+        current_scope: Scope.for_user(user),
+        guest_id: session["guest_id"]
+      )
+
+    {:cont, socket}
   end
 
   def on_mount(:require_authenticated, _params, _session, socket) do

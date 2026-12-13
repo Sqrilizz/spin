@@ -8,6 +8,21 @@
         </.header>
       </div>
 
+      <div class="stats-grid">
+        <div class="stat-card">
+          <strong>{@stats.hosted}</strong>
+          <small>{if @stats.hosted == 1, do: "event hosted", else: "events hosted"}</small>
+        </div>
+        <div class="stat-card">
+          <strong>{@stats.joined}</strong>
+          <small>{if @stats.joined == 1, do: "wheel joined", else: "wheels joined"}</small>
+        </div>
+        <div class="stat-card">
+          <strong>{@stats.wins}</strong>
+          <small>wins</small>
+        </div>
+      </div>
+
       <.form
         :let={f}
         for={@username_changeset}

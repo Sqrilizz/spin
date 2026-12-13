@@ -93,20 +93,17 @@ defmodule SpinWeb.EventHostLive do
      |> push_navigate(to: ~p"/events")}
   end
 
+  def handle_info(:spin_again, socket) do
+    {:noreply, start_spin(socket)}
+  end
+
   def handle_event("spin", _params, socket) do
-    case Rooms.spin(socket.assigns.event.id, socket.assigns.current_scope.user.id) do
-      {:ok, _spin} ->
-        {:noreply, socket}
+    {:noreply, start_spin(socket)}
+  end
 
-      {:error, :not_enough_participants} ->
-        {:noreply, put_flash(socket, :error, "At least two players are needed.")}
-
-      {:error, :spinning} ->
-        {:noreply, put_flash(socket, :error, "The wheel is already spinning.")}
-
-      {:error, _reason} ->
-        {:noreply, put_flash(socket, :error, "Could not start the spin.")}
-    end
+  def handle_event("spin_again", _params, socket) do
+    Process.send_after(self(), :spin_again, 650)
+    {:noreply, assign(socket, winner: nil)}
   end
 
   def handle_event("close_winner", _params, socket) do
@@ -137,7 +134,7 @@ defmodule SpinWeb.EventHostLive do
     end
   end
 
-  def handle_event("set_duration", %{"spin_duration" => seconds}, socket) do
+  def handle_event("set_duration", %{"seconds" => seconds}, socket) do
     with {value, ""} <- Integer.parse(seconds),
          true <- value in 2..20,
          {:ok, updated} <-
@@ -204,6 +201,22 @@ defmodule SpinWeb.EventHostLive do
 
   def handle_event("delete_event", _params, socket) do
     {:noreply, put_flash(socket, :error, "Wait for the wheel to stop.")}
+  end
+
+  def handle_event("kick_winner", _params, socket) do
+    winner = socket.assigns.winner
+
+    with %{} = winner <- winner,
+         %{} = participant <-
+           Enum.find(socket.assigns.participants, &(&1.display_name == winner.display_name)),
+         {:ok, _deleted} <- Events.kick_participant(socket.assigns.event, participant.id) do
+      {:noreply,
+       socket
+       |> assign(winner: nil)
+       |> put_flash(:info, "Winner removed from the wheel.")}
+    else
+      _other -> {:noreply, put_flash(socket, :error, "Could not remove the winner.")}
+    end
   end
 
   def render(assigns) do
@@ -304,24 +317,26 @@ defmodule SpinWeb.EventHostLive do
             </div>
 
             <div class="mt-4">
-              <label class="mb-2 block text-xs font-bold opacity-60" for="spin-duration">
-                Spin time
-              </label>
-              <form id="spin-duration-form" phx-change="set_duration">
-                <select
-                  id="spin-duration"
-                  name="spin_duration"
-                  class="select select-bordered select-sm w-full"
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold opacity-60">Spin time</span>
+                <span class="text-xs font-bold text-primary">
+                  {div(@event.spin_duration, 1_000)}s
+                </span>
+              </div>
+              <div class="duration-presets">
+                <button
+                  :for={seconds <- [2, 4, 6, 8, 12, 20]}
+                  type="button"
+                  class={[
+                    "duration-btn",
+                    div(@event.spin_duration, 1_000) == seconds && "is-active"
+                  ]}
+                  phx-click="set_duration"
+                  phx-value-seconds={seconds}
                 >
-                  <option
-                    :for={seconds <- 2..20}
-                    value={seconds}
-                    selected={seconds == div(@event.spin_duration, 1_000)}
-                  >
-                    {seconds} seconds
-                  </option>
-                </select>
-              </form>
+                  {seconds}s
+                </button>
+              </div>
             </div>
 
             <div class="mt-5 flex flex-wrap gap-4 text-xs">
@@ -391,10 +406,31 @@ defmodule SpinWeb.EventHostLive do
       </div>
     </div>
 
-    <.winner_overlay winner={@winner} close_event="close_winner" />
+    <.winner_overlay winner={@winner} close_event="close_winner">
+      <:actions>
+        <button class="btn btn-ghost" phx-click="kick_winner">Remove winner</button>
+        <button class="btn btn-primary" phx-click="spin_again">Spin again</button>
+      </:actions>
+    </.winner_overlay>
     """
   end
 
   defp wheel_names(spin, _participants) when is_map(spin), do: spin.names
   defp wheel_names(_spin, participants), do: Enum.map(participants, & &1.display_name)
+
+  defp start_spin(socket) do
+    case Rooms.spin(socket.assigns.event.id, socket.assigns.current_scope.user.id) do
+      {:ok, _spin} ->
+        socket
+
+      {:error, :not_enough_participants} ->
+        put_flash(socket, :error, "At least two players are needed.")
+
+      {:error, :spinning} ->
+        put_flash(socket, :error, "The wheel is already spinning.")
+
+      {:error, _reason} ->
+        put_flash(socket, :error, "Could not start the spin.")
+    end
+  end
 end

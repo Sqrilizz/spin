@@ -2,6 +2,7 @@ defmodule Spin.Events do
   import Ecto.Query
 
   alias Spin.Repo
+  alias Spin.Accounts.User
   alias Spin.Events.{Event, Participant, Winner}
 
   @topic_prefix "event:"
@@ -23,6 +24,28 @@ defmodule Spin.Events do
   end
 
   def get_event(id), do: Repo.get(Event, id)
+
+  def user_stats(user_id) do
+    hosted =
+      Repo.aggregate(from(event in Event, where: event.host_id == ^user_id), :count)
+
+    joined =
+      Repo.aggregate(
+        from(participant in Participant, where: participant.user_id == ^user_id),
+        :count
+      )
+
+    wins =
+      Repo.one(
+        from(winner in Winner,
+          join: participant in assoc(winner, :participant),
+          where: participant.user_id == ^user_id,
+          select: count(winner.id)
+        )
+      )
+
+    %{hosted: hosted, joined: joined, wins: wins}
+  end
 
   def list_joined_events(user_id) do
     Participant
@@ -122,28 +145,33 @@ defmodule Spin.Events do
     Repo.get_by(Participant, event_id: event_id, user_id: user_id)
   end
 
-  def join_event(%Event{} = event, user, attrs) do
-    cond do
-      event.host_id == user.id ->
-        {:error, :host}
+  def get_guest_participant(%Event{id: event_id}, guest_key) do
+    Repo.get_by(Participant, event_id: event_id, guest_key: guest_key)
+  end
 
-      not event.registration_open ->
-        {:error, :closed}
+  def join_event(%Event{host_id: host_id}, %User{id: user_id}, _attrs) when host_id == user_id do
+    {:error, :host}
+  end
 
-      get_participant(event, user.id) ->
-        {:error, :already_joined}
+  def join_event(%Event{registration_open: false}, _identity, _attrs), do: {:error, :closed}
 
-      true ->
-        %Participant{
-          event_id: event.id,
-          user_id: user.id,
-          joined_at: DateTime.utc_now(:second)
-        }
-        |> Participant.changeset(display_name_attrs(attrs))
-        |> Repo.insert()
-        |> handle_participant_result(event.id)
+  def join_event(%Event{} = event, %User{id: user_id}, attrs) do
+    if get_participant(event, user_id) do
+      {:error, :already_joined}
+    else
+      insert_participant(event, %{user_id: user_id}, attrs)
     end
   end
+
+  def join_event(%Event{} = event, guest_key, attrs) when is_binary(guest_key) do
+    if get_guest_participant(event, guest_key) do
+      {:error, :already_joined}
+    else
+      insert_participant(event, %{guest_key: guest_key}, attrs)
+    end
+  end
+
+  def join_event(_event, _identity, _attrs), do: {:error, :invalid_identity}
 
   def rename_participant(%Event{allow_rename: false}, _participant, _attrs),
     do: {:error, :rename_closed}
@@ -225,6 +253,14 @@ defmodule Spin.Events do
     |> Repo.insert()
   end
 
+  defp insert_participant(event, identity_fields, attrs) do
+    %Participant{event_id: event.id, joined_at: DateTime.utc_now(:second)}
+    |> struct(identity_fields)
+    |> Participant.changeset(display_name_attrs(attrs))
+    |> Repo.insert()
+    |> handle_participant_result(event.id)
+  end
+
   defp handle_participant_result({:ok, participant}, event_id) do
     broadcast(event_id, {:participants_changed, event_id})
     {:ok, participant}
@@ -233,12 +269,17 @@ defmodule Spin.Events do
   defp handle_participant_result({:error, changeset}, _event_id), do: participant_error(changeset)
 
   defp participant_error(changeset) do
-    unique_name? =
-      Enum.any?(changeset.errors, fn {_field, {_message, metadata}} ->
-        metadata[:constraint_name] == "participants_event_id_display_name_index"
+    constraint_names =
+      Enum.map(changeset.errors, fn {_field, {_message, metadata}} ->
+        metadata[:constraint_name]
       end)
 
-    if unique_name?, do: {:error, :name_taken}, else: {:error, changeset}
+    cond do
+      "participants_event_id_display_name_index" in constraint_names -> {:error, :name_taken}
+      "participants_event_id_guest_key_index" in constraint_names -> {:error, :already_joined}
+      "participants_event_id_user_id_index" in constraint_names -> {:error, :already_joined}
+      true -> {:error, changeset}
+    end
   end
 
   defp display_name_attrs(attrs) do

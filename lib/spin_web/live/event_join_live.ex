@@ -4,6 +4,7 @@ defmodule SpinWeb.EventJoinLive do
   import SpinWeb.WheelUI
 
   alias Spin.{Events, Rooms}
+  alias SpinWeb.EventLinks
 
   def mount(%{"code" => code}, _session, socket) do
     case Events.get_event_by_code(code) do
@@ -17,16 +18,19 @@ defmodule SpinWeb.EventJoinLive do
         if connected?(socket), do: Events.subscribe(event.id)
 
         user = current_user(socket)
-        participant = user && Events.get_participant(event, user.id)
+        guest_key = guest_key(socket.assigns[:guest_id])
+        participant = participant_for(event, user, guest_key)
         participants = Events.list_participants(event)
         spin = Rooms.snapshot(event.id)
         winners = Events.list_winners(event, 5)
+        join_url = EventLinks.join_url(socket, event.code)
 
         {:ok,
          assign(socket,
            page_title: event.title,
            event: event,
            user: user,
+           guest_key: guest_key,
            is_host: user && user.id == event.host_id,
            participant: participant,
            participants: participants,
@@ -35,6 +39,7 @@ defmodule SpinWeb.EventJoinLive do
            wheel_names: wheel_names(spin, participants),
            winners: winners,
            latest_winner: List.first(winners),
+           join_url: join_url,
            winner: nil,
            renaming: false,
            join_form:
@@ -55,7 +60,9 @@ defmodule SpinWeb.EventJoinLive do
     event = socket.assigns.event
     participants = Events.list_participants(event)
     winners = Events.list_winners(event, 5)
-    participant = socket.assigns.user && Events.get_participant(event, socket.assigns.user.id)
+
+    participant =
+      participant_for(event, socket.assigns.user, socket.assigns.guest_key)
 
     {:noreply,
      assign(socket,
@@ -73,8 +80,11 @@ defmodule SpinWeb.EventJoinLive do
   def handle_info({:participants_changed, _event_id}, socket) do
     event = socket.assigns.event
     participants = Events.list_participants(event)
-    participant = socket.assigns.user && Events.get_participant(event, socket.assigns.user.id)
-    removed = socket.assigns.participant && is_nil(participant)
+
+    participant =
+      participant_for(event, socket.assigns.user, socket.assigns.guest_key)
+
+    removed = not is_nil(socket.assigns.participant) and is_nil(participant)
 
     socket =
       socket
@@ -106,40 +116,44 @@ defmodule SpinWeb.EventJoinLive do
   end
 
   def handle_event("join", %{"participant" => %{"display_name" => name}}, socket) do
-    case socket.assigns.user do
-      nil ->
-        {:noreply, push_navigate(socket, to: login_path(socket.assigns.event))}
+    identity = socket.assigns.user || socket.assigns.guest_key
 
-      user ->
-        case Events.join_event(socket.assigns.event, user, %{display_name: name}) do
-          {:ok, participant} ->
-            participants = Events.list_participants(socket.assigns.event)
+    if is_nil(identity) do
+      {:noreply,
+       put_flash(socket, :error, "Your session expired. Reload the page and try again.")}
+    else
+      case Events.join_event(socket.assigns.event, identity, %{display_name: name}) do
+        {:ok, participant} ->
+          participants = Events.list_participants(socket.assigns.event)
 
-            {:noreply,
-             socket
-             |> assign(
-               participant: participant,
-               participants: participants,
-               count: length(participants),
-               wheel_names: wheel_names(socket.assigns.spin, participants)
-             )
-             |> put_flash(:info, "You are in the wheel.")}
+          {:noreply,
+           socket
+           |> assign(
+             participant: participant,
+             participants: participants,
+             count: length(participants),
+             wheel_names: wheel_names(socket.assigns.spin, participants)
+           )
+           |> put_flash(:info, "You are in the wheel.")}
 
-          {:error, :closed} ->
-            {:noreply, put_flash(socket, :error, "Registration is closed.")}
+        {:error, :closed} ->
+          {:noreply, put_flash(socket, :error, "Registration is closed.")}
 
-          {:error, :name_taken} ->
-            {:noreply, join_error(socket, name, "That name is already in the wheel.")}
+        {:error, :name_taken} ->
+          {:noreply, join_error(socket, name, "That name is already in the wheel.")}
 
-          {:error, :host} ->
-            {:noreply, put_flash(socket, :error, "Hosts cannot join their own wheel.")}
+        {:error, :host} ->
+          {:noreply, put_flash(socket, :error, "Hosts cannot join their own wheel.")}
 
-          {:error, :already_joined} ->
-            {:noreply, put_flash(socket, :info, "You are already in the wheel.")}
+        {:error, :already_joined} ->
+          {:noreply, put_flash(socket, :info, "You are already in the wheel.")}
 
-          {:error, %Ecto.Changeset{} = changeset} ->
-            {:noreply, assign(socket, join_form: to_form(changeset))}
-        end
+        {:error, :invalid_identity} ->
+          {:noreply, put_flash(socket, :error, "Reload the page and try again.")}
+
+        {:error, %Ecto.Changeset{} = changeset} ->
+          {:noreply, assign(socket, join_form: to_form(changeset))}
+      end
     end
   end
 
@@ -234,15 +248,13 @@ defmodule SpinWeb.EventJoinLive do
 
       <div class="event-layout">
         <div class="wheel-column">
-          <div class="sticky-wheel">
-            <.wheel
-              names={@wheel_names}
-              spin={@spin}
-              count={@count}
-              size="lg"
-              id={"join-wheel-#{@event.id}"}
-            />
-          </div>
+          <.wheel
+            names={@wheel_names}
+            spin={@spin}
+            count={@count}
+            size="lg"
+            id={"join-wheel-#{@event.id}"}
+          />
           <p class="caption">
             <%= cond do %>
               <% @spin -> %>
@@ -256,28 +268,6 @@ defmodule SpinWeb.EventJoinLive do
         </div>
 
         <div class="side-column">
-          <section :if={is_nil(@user)} class="panel">
-            <p class="eyebrow">Join the wheel</p>
-            <h2 class="panel-title text-2xl">Sign in to take a spot</h2>
-            <p class="muted mt-2 text-sm">
-              Accounts keep names unique and let you see your win history across events.
-            </p>
-            <div class="mt-5 flex flex-wrap gap-2">
-              <.link
-                href={~p"/users/log-in?#{[return_to: "/w/#{@event.code}"]}"}
-                class="btn btn-primary"
-              >
-                Log in
-              </.link>
-              <.link
-                href={~p"/users/register?#{[return_to: "/w/#{@event.code}"]}"}
-                class="btn btn-ghost"
-              >
-                Create account
-              </.link>
-            </div>
-          </section>
-
           <section :if={@is_host} class="panel">
             <p class="eyebrow">Host</p>
             <h2 class="panel-title text-2xl">This is your wheel</h2>
@@ -291,12 +281,18 @@ defmodule SpinWeb.EventJoinLive do
 
           <section :if={@participant && !@is_host} class="panel">
             <p class="eyebrow">You are in</p>
-            <p class="joined-name">{@participant.display_name}</p>
-            <p class="muted mt-2 text-sm">
-              Wait for the host to spin. The wheel updates for everyone at the same time.
-            </p>
+            <div class="joined-head">
+              <.avatar name={@participant.display_name} class="avatar-lg" />
+              <div>
+                <p class="joined-name">{@participant.display_name}</p>
+                <p class="muted mt-1 text-xs">
+                  #{participant_position(@participants, @participant)} of {player_count(@count)} ·
+                  waiting for the host
+                </p>
+              </div>
+            </div>
 
-            <div :if={!@renaming} class="mt-5 flex flex-wrap gap-2">
+            <div :if={!@renaming} class="mt-5 flex flex-wrap items-center gap-2">
               <button
                 :if={@event.allow_rename}
                 class="btn btn-ghost btn-sm"
@@ -306,7 +302,16 @@ defmodule SpinWeb.EventJoinLive do
                 Change name
               </button>
               <button
-                class="text-btn danger-link mt-2"
+                id="share-wheel"
+                class="btn btn-ghost btn-sm"
+                type="button"
+                phx-hook="Copy"
+                data-copy={@join_url}
+              >
+                Share
+              </button>
+              <button
+                class="text-btn danger-link mt-1"
                 type="button"
                 phx-click="leave"
                 data-confirm="Leave the wheel?"
@@ -337,13 +342,15 @@ defmodule SpinWeb.EventJoinLive do
           </section>
 
           <section
-            :if={@participant == nil && @user && !@is_host && @event.registration_open}
+            :if={@participant == nil && !@is_host && @event.registration_open}
             class="panel"
           >
-            <p class="eyebrow">Join the wheel</p>
+            <p class="eyebrow">{if @user, do: "Join the wheel", else: "Join as a guest"}</p>
             <h2 class="panel-title text-2xl">Take a spot</h2>
             <p class="muted mt-2 text-sm">
-              Use your Minecraft nickname or any 3-16 character name.
+              {if @user,
+                do: "Use your Minecraft nickname or any 3-16 character name.",
+                else: "No account needed. Pick a name and you are in the wheel."}
             </p>
             <.form for={@join_form} id="join-form" phx-submit="join" class="form-stack mt-5">
               <.input
@@ -356,10 +363,20 @@ defmodule SpinWeb.EventJoinLive do
               <p class="field-hint">3-16 characters: letters, numbers or underscores.</p>
               <.button class="btn btn-primary" phx-disable-with="Joining...">Join the wheel</.button>
             </.form>
+            <p :if={!@user} class="muted mt-3 text-xs">
+              Playing as a guest.
+              <.link
+                href={~p"/users/log-in?#{[return_to: "/w/#{@event.code}"]}"}
+                class="font-semibold text-primary hover:underline"
+              >
+                Log in
+              </.link>
+              to keep your win history.
+            </p>
           </section>
 
           <section
-            :if={@participant == nil && @user && !@is_host && !@event.registration_open}
+            :if={@participant == nil && !@is_host && !@event.registration_open}
             class="panel closed-card"
           >
             <p class="eyebrow">Registration closed</p>
@@ -372,6 +389,7 @@ defmodule SpinWeb.EventJoinLive do
           <.participants_panel
             participants={@participants}
             current_user_id={@user && @user.id}
+            current_participant_id={@participant && @participant.id}
           />
 
           <section :if={@winners != []} class="panel">
@@ -393,6 +411,13 @@ defmodule SpinWeb.EventJoinLive do
     """
   end
 
+  defp participant_position(participants, participant) do
+    case Enum.find_index(participants, &(&1.id == participant.id)) do
+      nil -> 0
+      index -> index + 1
+    end
+  end
+
   defp current_user(socket) do
     case socket.assigns.current_scope do
       %{user: %{} = user} -> user
@@ -400,10 +425,22 @@ defmodule SpinWeb.EventJoinLive do
     end
   end
 
+  defp participant_for(event, user, guest_key) do
+    cond do
+      user -> Events.get_participant(event, user.id)
+      guest_key -> Events.get_guest_participant(event, guest_key)
+      true -> nil
+    end
+  end
+
+  defp guest_key(nil), do: nil
+
+  defp guest_key(guest_id) do
+    :crypto.hash(:sha256, "guest:" <> guest_id) |> Base.encode16(case: :lower)
+  end
+
   defp wheel_names(spin, _participants) when is_map(spin), do: spin.names
   defp wheel_names(_spin, participants), do: Enum.map(participants, & &1.display_name)
-
-  defp login_path(event), do: "/users/log-in?return_to=/w/#{event.code}"
 
   defp join_error(socket, name, message) do
     form = to_form(%{"display_name" => name}, as: "participant")

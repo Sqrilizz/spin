@@ -95,13 +95,29 @@ defmodule SpinWeb.EventFlowTest do
     assert Events.get_participant(event, player.id)
   end
 
-  test "shows a login prompt to guests", %{event: event} do
-    guest = Phoenix.ConnTest.build_conn()
+  test "lets a guest join without an account", %{event: event} do
+    guest =
+      Phoenix.ConnTest.build_conn()
+      |> Phoenix.ConnTest.init_test_session(%{guest_id: "guest-session"})
 
-    {:ok, _view, html} = live(guest, ~p"/w/#{event.code}")
+    {:ok, view, html} = live(guest, ~p"/w/#{event.code}")
+    assert html =~ "Join as a guest"
+    assert html =~ "No account needed"
 
-    assert html =~ "Sign in to take a spot"
-    assert html =~ "Log in"
+    Events.broadcast(event.id, {:participants_changed, event.id})
+    assert render(view) =~ "Join as a guest"
+
+    html =
+      view
+      |> form("#join-form", %{participant: %{display_name: "GuestOne"}})
+      |> render_submit()
+
+    assert html =~ "GuestOne"
+    assert html =~ "You are in"
+
+    participant = Events.get_guest_participant(event, guest_key("guest-session"))
+    assert participant.display_name == "GuestOne"
+    assert participant.user_id == nil
   end
 
   test "tells the host not to join their own wheel", %{conn: conn, event: event} do
@@ -127,5 +143,9 @@ defmodule SpinWeb.EventFlowTest do
     view |> element("button[phx-click='delete_event']") |> render_click()
     assert_redirect(view, ~p"/events")
     assert Registry.lookup(Spin.Rooms.Registry, event.id) == []
+  end
+
+  defp guest_key(guest_id) do
+    :crypto.hash(:sha256, "guest:" <> guest_id) |> Base.encode16(case: :lower)
   end
 end

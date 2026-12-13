@@ -4,6 +4,7 @@ defmodule Spin.Events.Participant do
 
   schema "participants" do
     field :display_name, :string
+    field :guest_key, :string
     field :joined_at, :utc_datetime
 
     belongs_to :event, Spin.Events.Event
@@ -18,5 +19,6 @@ defmodule Spin.Events.Participant do
     |> Spin.Names.validate(:display_name)
     |> unique_constraint([:event_id, :display_name])
     |> unique_constraint([:event_id, :user_id])
+    |> unique_constraint([:event_id, :guest_key])
   end
 end

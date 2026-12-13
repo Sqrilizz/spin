@@ -1,7 +1,7 @@
 defmodule SpinWeb.UserSettingsController do
   use SpinWeb, :controller
 
-  alias Spin.Accounts
+  alias Spin.{Accounts, Events}
   alias SpinWeb.UserAuth
 
   import SpinWeb.UserAuth, only: [require_sudo_mode: 2]
@@ -88,5 +88,6 @@ defmodule SpinWeb.UserSettingsController do
     |> assign(:email_changeset, Accounts.change_user_email(user))
     |> assign(:password_changeset, Accounts.change_user_password(user))
     |> assign(:username_changeset, Accounts.change_user_username(user))
+    |> assign(:stats, Events.user_stats(user.id))
   end
 end

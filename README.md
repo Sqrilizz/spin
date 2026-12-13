@@ -10,7 +10,8 @@ the host spins once, and every phone, projector and stream sees the same winner 
 
 ## What it does
 
-- Accounts for hosts and players: email, username and password.
+- Hosts sign in with an account. Players can join immediately with a nickname, Kahoot-style,
+  without registering. Signing in is optional and keeps win history.
 - Multiple events per host. Every wheel has a short join code and a public link.
 - Live wheel over Phoenix LiveView and PubSub. The server picks the winner, clients only animate.
 - Host controls: close registration, lock renaming, spin duration, kick players, clear the wheel,
@@ -43,7 +44,8 @@ mix phx.server
 ```
 
 Open <http://localhost:4000>. Create an account, create an event, share the code, and open the
-host panel.
+host panel. Players only need the link and a nickname; they can join from an incognito window
+without registering.
 
 The default development database configuration expects a local PostgreSQL role:
 
@@ -59,13 +61,16 @@ Override it with `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRE
 ## How an event works
 
 1. A signed-in user creates an event. The app generates a six-character code such as `DCT9H4`.
-2. Players open `/w/DCT9H4`, sign in, and take a slot with a display name.
+2. Players open `/w/DCT9H4`, enter a display name and take a slot. No account is required; an
+   account is optional and keeps their history.
 3. The host opens `/events/:id`, shares the link or QR code, and starts the spin.
 4. The server chooses a winner and broadcasts the same spin payload to every connected page.
 5. The winner appears in an overlay on every participant page, the host panel and the screen.
 
-One account gets one slot per event. Names are unique per event, case-insensitively. Hosts cannot
-join their own wheel.
+![Guest join](docs/join.webp)
+
+One browser session gets one guest slot per event, and one account gets one slot per event. Names
+are unique per event, case-insensitively. Hosts cannot join their own wheel.
 
 ### Stream screen
 
@@ -89,9 +94,9 @@ The screen updates live, including joins, spins and winner announcements.
 | `MAIL_FROM`, `MAIL_FROM_NAME` | Sender for account emails |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | SMTP delivery in production |
 
-Accounts are confirmed on registration, so the core event flow works without email.
-Magic-link sign-in and email change confirmation need SMTP. In development, emails can be
-viewed at `/dev/mailbox`.
+Hosts register with email, username and password; accounts are confirmed on registration. Guest
+players need no email at all. Magic-link sign-in and email change confirmation need SMTP. In
+development, emails can be viewed at `/dev/mailbox`.
 
 ### Production
 
@@ -138,7 +143,8 @@ joining, winning, the screen view and the OBS overlay flag.
 ## Architecture
 
 - `Spin.Accounts` handles users, sessions and account settings.
-- `Spin.Events` owns events, participants and winner history.
+- `Spin.Events` owns events, participants and winner history. Signed-in players are keyed by
+  account; guests are keyed by a hashed session identifier, one slot per browser.
 - `Spin.Rooms.Room` is a supervised GenServer per active event. It validates the host, snapshots
   participants, chooses the winner, schedules the end of the spin and persists the result.
 - `Spin.Rooms` starts rooms lazily through a `DynamicSupervisor` and a `Registry`.

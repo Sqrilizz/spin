@@ -71,7 +71,35 @@ defmodule SpinWeb.HomeLive do
         </div>
       </section>
 
-      <section id="how">
+      <section id="how" class="mt-16">
+        <div class="section-head">
+          <p class="eyebrow">Three steps</p>
+          <h2 class="display-title text-3xl sm:text-4xl">From code to winner in under a minute.</h2>
+        </div>
+        <div class="steps">
+          <article class="step-card">
+            <span class="step-number">01</span>
+            <h3>Create a wheel</h3>
+            <p>Sign in, name the event and get a six-character room code instantly.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-number">02</span>
+            <h3>Share the code</h3>
+            <p>Players open the link, sign in and take a slot with their game nickname.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-number">03</span>
+            <h3>Spin together</h3>
+            <p>One click picks a winner. Every screen and the stream reveal it together.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="mt-16">
+        <div class="section-head">
+          <p class="eyebrow">Built for the whole room</p>
+          <h2 class="display-title text-3xl sm:text-4xl">Everything a live draw needs.</h2>
+        </div>
         <div class="feature-grid">
           <article class="feature-card">
             <div class="feature-icon"><.icon name="hero-user-circle" class="size-5" /></div>
